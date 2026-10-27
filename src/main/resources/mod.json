@@ -1,0 +1,10 @@
+{
+  "name": "pride-lasers",
+  "displayName": "Pride Lasers",
+  "author": "Ashley / Eradication Client contributors",
+  "description": "Recolours laser, continuous laser and flame beams with pride flags. Visual only, no gameplay changes. Corvus and Vela use the selected flag (or a random flag per shot); every other beam uses a rainbow palette by default. Units, flags and beam behaviour can all be changed in config.json.",
+  "version": "1.0.0",
+  "minGameVersion": "160",
+  "main": "eradication.pridelasers.PrideLasersMod",
+  "java": true
+}
