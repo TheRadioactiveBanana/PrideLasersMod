@@ -5,16 +5,18 @@ A client-side Mindustry mod that recolours laser, continuous laser and flame bea
 The mod is visual only. It does not add units, blocks, items, bullets or any other content, and it does not change damage, healing or any gameplay value.
 
 ![Pride Lasers icon](src/main/resources/icon.png)
+(credit to @stardust_origin)
 
 ## Features
 
 - **Corvus and Vela** use the selected pride flag, or a random flag for each shot.
 - **Every other laser / flame beam** uses a rainbow fallback by default, matching the original feature (for example Quasar, Eclipse, Lancer, Meltdown and Fuse beams).
-- **Any unit can be configured** in `config.json`; Corvus and Vela are just the defaults.
+- **Force projector shield backgrounds** are striped with the selected flag, with a dedicated opacity slider in the settings page.
+- **Any unit can be configured** in the in-game Advanced JSON editor; Corvus and Vela are just the defaults.
 - **All 12 flags from Eradication Client** are built in: rainbow, trans, lesbian, gay men, bisexual, pansexual, asexual, aromantic, non-binary, genderfluid, genderqueer and agender.
 - **Custom flags** can be added or overridden with your own names and hex colours.
 - **Charge effects and Corvus lightning arcs** are recoloured as well.
-- **Live settings UI** for enabling the mod and choosing the flag, plus a config reload button.
+- **Settings controls** for enabling the mod, choosing the flag and adjusting shield opacity, plus an Advanced JSON editor.
 - **June auto-enable** by default; the saved setting always wins once you change it.
 - **Clean client-side installation**: no content is registered and the mod can be used on vanilla servers.
 
@@ -24,32 +26,23 @@ The mod is visual only. It does not add units, blocks, items, bullets or any oth
 2. Put it in your Mindustry `mods` folder.
 3. Start Mindustry and enable **Pride Lasers** in the mods menu if it is not already enabled.
 
-The settings page is at **Settings → Pride Lasers**.
+The settings page is at **Settings → Pride Lasers**. It includes controls for enabling Pride Lasers, choosing the flag and setting shield opacity.
 
 ## Configuration
 
-The mod creates a readable `config.json` in its config folder the first time it runs. The exact path is shown in the mod's settings page and is usually:
+Every preference is stored in Mindustry's `Core.settings`. Use **Settings → Pride Lasers → Advanced settings** to edit the JSON for custom policies and flags, then select **Apply** to use the changes immediately.
 
-```
-<Mindustry data directory>/mods/pride-lasers/config.json
-```
-
-After editing the file, press **Reload config** in the settings page. The settings page's **Enable Pride Lasers** and **Flag** controls are stored in Mindustry's normal settings and override the corresponding defaults in `config.json`.
-
-### Default configuration
-
-The generated file includes all 12 built-in flags. A shortened version looks like this:
+Example advanced settings:
 
 ```json
 {
-  "enabled": null,
   "autoEnableInJune": true,
-  "flag": "random",
   "unitFlags": {
     "corvus": "selected",
     "vela": "selected"
   },
   "otherBeams": "rainbow",
+  "forceProjectors": "selected",
   "flags": [
     {
       "id": "rainbow",
@@ -60,15 +53,16 @@ The generated file includes all 12 built-in flags. A shortened version looks lik
 }
 ```
 
+The enabled and flag controls are separate from this JSON. **Reset to Defaults** restores the entire category, including advanced settings.
+
 ### Fields
 
 | Field | Description |
 | --- | --- |
-| `enabled` | `true`, `false`, or `null`. `null` means "use `autoEnableInJune`". The settings-page checkbox overrides this after it has been changed. |
 | `autoEnableInJune` | Enable by default during June. |
-| `flag` | Default flag selection. `"random"` or a flag id such as `"trans"`. The settings-page flag menu overrides this after it has been changed. |
 | `unitFlags` | Map of unit name → flag policy. All supported beam weapons on that unit use the policy. Unknown units are logged and skipped. |
 | `otherBeams` | Policy for supported beams that do not belong to a listed unit. |
+| `forceProjectors` | Policy for force projector shield backgrounds. Defaults to `selected`. |
 | `flags` | Flag definitions. Entries with an existing id override the built-in flag; new ids add flags. Colours are 6- or 8-digit hex strings, with or without `#`. |
 
 ### Policies
@@ -141,7 +135,7 @@ Subclasses are supported if they inherit the vanilla `draw` method. A modded sub
 
 ## Compatibility
 
-- Built and tested against **vanilla Mindustry v8 build 160.7**.
+- Built against **vanilla Mindustry v8 build 160.8**.
 - Requires Java 17+.
 - Client-side only. The mod registers no content, so it can be used while joining servers that do not have the mod installed. Only the local client sees the recoloured beams.
 - Disabling the mod restores the original colour arrays and vanilla rendering immediately.
@@ -154,20 +148,14 @@ The project uses the Kotlin Gradle plugin and compiles against Mindustry's `depe
 ./gradlew build
 ```
 
-If `libs/dependencies.jar` is missing, Gradle downloads it automatically from the Mindustry release named by `mindustryVersion` in `gradle.properties` (currently `160.7`). To update to another release, change that property and run the build again. You can also download it manually:
+If `libs/dependencies.jar` is missing, Gradle downloads it automatically from the Mindustry release named by `mindustryVersion` in `gradle.properties` (currently `160.8`). To update to another release, change that property and remove the existing JAR before building. You can also replace it manually:
 
 ```bash
 curl -L -o libs/dependencies.jar \
-  https://github.com/Anuken/Mindustry/releases/download/v160.7/dependencies.jar
+  https://github.com/Anuken/Mindustry/releases/download/v160.8/dependencies.jar
 ```
 
 The built mod is at `build/libs/PrideLasers.jar`.
-
-Run the configuration tests with:
-
-```bash
-./gradlew test
-```
 
 ## How it works
 
@@ -175,13 +163,13 @@ While enabled, the mod makes the vanilla beam colour arrays transparent and draw
 
 The green charge effects are handled by wrapping their vanilla renderers. Corvus lightning arcs are matched back to the active Corvus beam that produced them, so randomly selected flags stay consistent between a shot and its arcs.
 
-## Credits
+Force projector shield fills are redrawn as flag stripes clipped to the live shield polygon. The **Shield flag opacity** slider controls how prominent the fill is (25% by default); the vanilla shield outline is left in place, so team colour and the world behind the shield remain visible.
 
-- Original **Pride Flag Lasers** feature and flag palette: Eradication Client contributors.
-- Standalone mod, generic configuration and port: Ashley.
+## Bug Reporting
+@theradioactivebanana on Discord. Or maybe create an issue, and perhaps I will look at it within 2 years.
+
+## Credits
+Idea by me, original in EradicationClient by me + GPT-6.1 Sol, mod port entirely by DeepSeek + Me and a few other models for polish.
 
 ## License
-
-The mod itself is released into the public domain under the [Unlicense](LICENSE). Do whatever you want with it.
-
-The built jar bundles the Kotlin standard library and JetBrains annotations under the Apache License 2.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The mod is released into the public domain under the [Unlicense](LICENSE). Do whatever you want with it.

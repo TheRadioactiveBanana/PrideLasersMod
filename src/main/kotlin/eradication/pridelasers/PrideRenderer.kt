@@ -19,65 +19,63 @@ import mindustry.graphics.Layer
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Draws replacement beams. Vanilla beam colours are made transparent while the
- * mod is active, so the original geometry stays in place and only the colours
- * (and per-shot palettes) are replaced.
- */
 internal object PrideRenderer {
-    fun draw() {
-        if(Vars.headless || !PrideLasers.enabled) return
+    fun draw(mod: PrideLasersMod){
+        if(Vars.headless || !mod.enabled) return
 
-        for(bullet in Groups.bullet) {
+        for(bullet in Groups.bullet){
             val type = bullet.type ?: continue
-            val kind = PrideLasers.kindOf(type) ?: continue
-            val palette = PrideLasers.flagFor(bullet) ?: continue
+            val kind = BeamTypes.kindOf(type) ?: continue
+            val palette = mod.flagFor(bullet) ?: continue
+            val raised = mod.raisesLayer(type)
 
-            val oldZ = Draw.z()
-            // Draw just above the hidden vanilla pass so its remaining base line cannot cover us.
-            Draw.z(if(PrideLasers.raisesLayer(type)) max(type.layer, Layer.effect + 0.03f) else type.layer + 0.0001f)
+            Draw.z(
+                if(raised) max(type.layer, Layer.effect + 0.03f) else type.layer + 0.0001f
+            )
 
-            when(kind) {
-                BeamKind.laser -> drawLaser(bullet, type as LaserBulletType, palette.colors)
-                BeamKind.continuousLaser -> drawContinuousLaser(bullet, type as ContinuousLaserBulletType, palette.colors, PrideLasers.raisesLayer(type))
-                BeamKind.continuousFlame -> drawContinuousFlame(bullet, type as ContinuousFlameBulletType, palette.colors)
+            when(kind){
+                BeamType.laser -> drawLaser(bullet, type as LaserBulletType, palette.colors)
+                BeamType.continuousLaser -> drawContinuousLaser(bullet, type as ContinuousLaserBulletType, palette.colors, raised)
+                BeamType.continuousFlame -> drawContinuousFlame(bullet, type as ContinuousFlameBulletType, palette.colors)
             }
-
-            Draw.z(oldZ)
         }
 
+        PrideShields.draw(mod)
         Draw.reset()
     }
 
-    private fun drawLaser(b: Bullet, type: LaserBulletType, colors: Array<Color>) {
+    private fun drawLaser(b: Bullet, type: LaserBulletType, colors: Array<Color>){
         val z = Draw.z()
         val originalCount = max(type.colors.size, 1)
-        val falloff = if(colors.size <= 1) {
-            type.lengthFalloff
-        }else{
-            Mathf.pow(type.lengthFalloff, (originalCount - 1f) / (colors.size - 1f))
-        }
+
+        val falloff =
+            if(colors.size <= 1) type.lengthFalloff
+            else Mathf.pow(type.lengthFalloff, (originalCount - 1f) / (colors.size - 1f))
 
         val realLength = b.fdata
         val f = Mathf.curve(b.fin(), 0f, 0.2f)
         val baseLen = realLength * f
-        var cwidth = type.width
+        var width = type.width
         var compound = 1f
 
         Draw.color()
         Lines.lineAngle(b.x, b.y, b.rotation(), baseLen)
-        for(c in colors.indices) {
-            Draw.color(colors[c])
-            cwidth *= if(c == 0) type.lengthFalloff else falloff
-            Lines.stroke(cwidth * b.fout())
+
+        for(color in colors.indices){
+            Draw.color(colors[color])
+
+            width *= if(color == 0) type.lengthFalloff else falloff
+
+            Lines.stroke(width * b.fout())
             Lines.lineAngle(b.x, b.y, b.rotation(), baseLen, false)
 
             Tmp.v1.trns(b.rotation(), baseLen)
-            Drawf.tri(b.x + Tmp.v1.x, b.y + Tmp.v1.y, Lines.getStroke(), cwidth * 2f + type.width / 2f, b.rotation())
+            Drawf.tri(b.x + Tmp.v1.x, b.y + Tmp.v1.y, Lines.getStroke(), width * 2f + type.width / 2f, b.rotation())
 
-            Fill.circle(b.x, b.y, cwidth * b.fout())
-            for(i in Mathf.signs) {
-                Drawf.tri(b.x, b.y, type.sideWidth * b.fout() * cwidth, type.sideLength * compound, b.rotation() + type.sideAngle * i.toFloat())
+            Fill.circle(b.x, b.y, width * b.fout())
+
+            for(i in Mathf.signs){
+                Drawf.tri(b.x, b.y, type.sideWidth * b.fout() * width, type.sideLength * compound, b.rotation() + type.sideAngle * i.toFloat())
             }
 
             compound *= falloff
@@ -90,42 +88,46 @@ internal object PrideRenderer {
         Draw.z(z)
     }
 
-    private fun drawContinuousLaser(b: Bullet, type: ContinuousLaserBulletType, colors: Array<Color>, flagBeam: Boolean) {
+    private fun drawContinuousLaser(b: Bullet, type: ContinuousLaserBulletType, colors: Array<Color>, flagBeam: Boolean){
         val z = Draw.z()
         val fadeTime = type.fadeTime
-        val fout = Mathf.clamp(
+
+        val fadeOut = Mathf.clamp(
             if(b.time > type.lifetime - fadeTime) 1f - (b.time - (type.lifetime - fadeTime)) / fadeTime else 1f
         )
-        val realLength = Damage.findLength(b, type.length * fout, type.laserAbsorb, type.pierceCap)
-        val rot = b.rotation()
+
+        val realLength = Damage.findLength(b, type.length * fadeOut, type.laserAbsorb, type.pierceCap)
+        val rotation = b.rotation()
         val originalCount = max(type.colors.size, 1)
 
-        for(i in colors.indices) {
+        for(i in colors.indices){
             Tmp.c1.set(colors[i])
+
             if(!flagBeam) Tmp.c1.value(1f)
+
             Draw.color(Tmp.c1.mul(1f + Mathf.absin(Time.time, 1f, 0.1f)))
 
             val colorFin = if(colors.size <= 1) 0f else i / (colors.size - 1f)
             val baseStroke = Mathf.lerp(type.strokeFrom, type.strokeTo, colorFin)
-            val stroke = (type.width + Mathf.absin(Time.time, type.oscScl, type.oscMag)) * fout * baseStroke
+            val stroke = (type.width + Mathf.absin(Time.time, type.oscScl, type.oscMag)) * fadeOut * baseStroke
             val ellipseLenScl = Mathf.lerp(1f - colorFin * (originalCount - 1f) / originalCount, 1f, type.pointyScaling)
 
             Lines.stroke(stroke)
-            Lines.lineAngle(b.x, b.y, rot, max(0f, realLength - type.frontLength), false)
+            Lines.lineAngle(b.x, b.y, rotation, max(0f, realLength - type.frontLength), false)
 
-            Drawf.flameFront(b.x, b.y, type.divisions, rot + 180f, type.backLength, stroke / 2f)
+            Drawf.flameFront(b.x, b.y, type.divisions, rotation + 180f, type.backLength, stroke / 2f)
 
-            Tmp.v1.trnsExact(rot, max(0f, realLength - type.frontLength))
-            Drawf.flameFront(b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.divisions, rot, type.frontLength * ellipseLenScl, stroke / 2f)
+            Tmp.v1.trnsExact(rotation, max(0f, realLength - type.frontLength))
+            Drawf.flameFront(b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.divisions, rotation, type.frontLength * ellipseLenScl, stroke / 2f)
         }
 
-        Tmp.v1.trns(rot, realLength * 1.1f)
-        Drawf.light(b.x, b.y, b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.lightStroke, PrideLasers.lightColor(type), type.lightOpacity)
+        Tmp.v1.trns(rotation, realLength * 1.1f)
+        Drawf.light(b.x, b.y, b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.lightStroke, BeamTypes.lightColor(type), type.lightOpacity)
         Draw.reset()
         Draw.z(z)
     }
 
-    private fun drawContinuousFlame(b: Bullet, type: ContinuousFlameBulletType, colors: Array<Color>) {
+    private fun drawContinuousFlame(b: Bullet, type: ContinuousFlameBulletType, colors: Array<Color>){
         val z = Draw.z()
         val mult = b.fin(type.lengthInterp)
         val realLength = Damage.findLength(b, type.length * mult, type.laserAbsorb, type.pierceCap)
@@ -133,10 +135,11 @@ internal object PrideRenderer {
         val originalCount = max(type.colors.size, 1)
         val pans = type.lengthWidthPans
 
-        for(i in colors.indices) {
+        for(i in colors.indices){
             val layer = if(colors.size <= 1) 0f else i * (originalCount - 1f) / (colors.size - 1f)
             val base = layer.toInt() * 3
             val to = min(base + 3, pans.size - 3)
+
             if(pans.size < 6 || base < 0 || to < 0 || to + 2 >= pans.size) continue
 
             val frac = layer - layer.toInt()
@@ -150,24 +153,24 @@ internal object PrideRenderer {
             )
         }
 
-        if(type.drawFlare) {
-            Draw.color(PrideLasers.flareColor(type))
+        if(type.drawFlare){
+            Draw.color(BeamTypes.flareColor(type))
             Draw.z(type.flareLayer)
 
             val angle = Time.time * type.flareRotSpeed + (if(type.rotateFlare) b.rotation() else 0f)
 
-            for(i in 0..3) {
+            for(i in 0..3){
                 Drawf.tri(b.x, b.y, type.flareWidth, type.flareLength * (mult + sin), i * 90 + 45 + angle)
             }
 
             Draw.color()
-            for(i in 0..3) {
+            for(i in 0..3){
                 Drawf.tri(b.x, b.y, type.flareWidth * type.flareInnerScl, type.flareLength * type.flareInnerLenScl * (mult + sin), i * 90 + 45 + angle)
             }
         }
 
         Tmp.v1.trns(b.rotation(), realLength * 1.1f)
-        Drawf.light(b.x, b.y, b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.lightStroke, PrideLasers.lightColor(type), type.lightOpacity)
+        Drawf.light(b.x, b.y, b.x + Tmp.v1.x, b.y + Tmp.v1.y, type.lightStroke, BeamTypes.lightColor(type), type.lightOpacity)
         Draw.reset()
         Draw.z(z)
     }

@@ -2,11 +2,7 @@ package eradication.pridelasers
 
 import arc.graphics.Color
 
-/**
- * A named palette of stripes. Colours are stored as hex strings so the exact
- * configuration can be written back to disk without losing precision.
- */
-internal class PrideFlag(val id: String, val title: String, val hex: List<String>) {
+internal class PrideFlag(val id: String, val title: String, val hex: List<String>){
     val colors: Array<Color> = Array(hex.size) { Color.valueOf(hex[it]) }
 
     init {
@@ -16,7 +12,6 @@ internal class PrideFlag(val id: String, val title: String, val hex: List<String
     fun color(index: Int): Color = colors[Math.floorMod(index, colors.size)]
 }
 
-/** The flags that existed in Eradication Client. */
 internal object PrideFlags {
     val builtIn: List<PrideFlag> = listOf(
         PrideFlag("rainbow", "Rainbow", listOf("e40303", "ff8c00", "ffed00", "008026", "004dff", "750787")),
@@ -36,10 +31,10 @@ internal object PrideFlags {
     val rainbow: PrideFlag get() = builtIn.first { it.id == "rainbow" }
 }
 
-/** Returns a 6- or 8-digit lowercase hex colour, or null if the input is invalid. */
 internal fun normalizeHex(value: String): String? {
     val cleaned = value.trim().removePrefix("#").lowercase()
     if(cleaned.length != 6 && cleaned.length != 8) return null
     if(cleaned.any { it !in "0123456789abcdef" }) return null
+
     return cleaned
 }
