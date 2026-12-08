@@ -13,11 +13,16 @@ import mindustry.ui.Styles
 import mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable
 import mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.CheckSetting
 import mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.Setting
+import mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.SliderSetting
 import kotlin.math.min
+
+private const val flagTitle: String = "Pride Flag"
+private const val randomFlagTitle: String = "Random per shot"
+private const val advancedTitle: String = "Advanced settings"
 
 internal class PrideSettingsMenu(private val mod: PrideLasersMod){
     fun install(){
-        Vars.ui.settings.addCategory(bundle("pridelasers.name", "Pride Lasers"), ::addSettings)
+        Vars.ui.settings.addCategory("Pride Lasers", ::addSettings)
     }
 
     private fun addSettings(table: SettingsTable){
@@ -26,9 +31,15 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
                 mod.refresh()
                 super.add(table)
             }
+        }.apply {
+            title = "Enable Pride Lasers"
+            description = "Recolour laser, continuous laser and flame beams, and force projector shield backgrounds, with pride flags. Enabled by default during June unless disabled."
         })
 
-        table.sliderPref(PrideSettings.shieldOpacityKey, PrideSettings.defaultOpacity, 0, 100, 5){ i -> "$i%" }
+        table.pref(SliderSetting(PrideSettings.shieldOpacityKey, PrideSettings.defaultOpacity, 0, 100, 5, { i -> "$i%" }, null).apply {
+            title = "Shield flag opacity"
+            description = "How strongly the pride flag shows through force projector shields. Higher values make the flag more prominent but hide more of the field."
+        })
 
         table.pref(object : Setting(PrideSettings.flagKey){
             override fun add(table: SettingsTable){
@@ -41,6 +52,9 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
                 addDesc(button)
                 table.row()
             }
+        }.apply {
+            title = flagTitle
+            description = "Choose a flag for configured units and force projectors."
         })
 
         table.pref(object : Setting(PrideSettings.advancedKey){
@@ -52,11 +66,14 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
                 addDesc(button)
                 table.row()
             }
+        }.apply {
+            title = advancedTitle
+            description = "Edit beam and shield policies, custom flags and June auto-enable."
         })
     }
 
     private fun showFlagMenu(onSelected: Runnable){
-        val dialog = Dialog(bundle("pridelasers.flag.title", "Pride Flag"), Styles.defaultDialog)
+        val dialog = Dialog(flagTitle, Styles.defaultDialog)
 
         fun select(id: String){
             PrideSettings.selectFlag(id)
@@ -65,7 +82,7 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
         }
 
         dialog.cont.pane { pane ->
-            pane.button(bundle("pridelasers.flag.random", "Random per shot"), Styles.flatt){
+            pane.button(randomFlagTitle, Styles.flatt){
                 select("random")
             }.growX().height(50f).row()
 
@@ -81,12 +98,12 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
     }
 
     private fun showAdvanced(onApplied: Runnable){
-        val dialog = Dialog(bundle("setting.pride-lasers-advanced.name", "Advanced settings"), Styles.defaultDialog)
+        val dialog = Dialog(advancedTitle, Styles.defaultDialog)
         val area = TextArea("")
         val error = Label("", Styles.outlineLabel)
         val width = menuWidth(620f)
         val height = min(420f, Core.graphics.height * 0.48f / Scl.scl(1f))
-        val message = bundle("pridelasers.advanced.message", "Edit unit policies, shield policies and custom flags as JSON.")
+        val message = "Edit unit policies, shield policies and custom flags as JSON. Changes apply immediately."
 
         area.setOnlyFontChars(false)
         area.text = PrideSettings.editText()
@@ -96,12 +113,12 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
         dialog.cont.add(area).size(width, height).left().row()
         dialog.cont.add(error).left().wrap().width(width).padTop(6f).row()
 
-        dialog.buttons.button(bundle("cancel", "Cancel"), Styles.flatt, dialog::hide).size(150f, 50f)
-        dialog.buttons.button(bundle("pridelasers.apply", "Apply"), Styles.flatt){
+        dialog.buttons.button("Cancel", Styles.flatt, dialog::hide).size(150f, 50f)
+        dialog.buttons.button("Apply", Styles.flatt){
             try {
                 PrideSettings.saveAdvanced(area.text)
             }catch(e: IllegalArgumentException){
-                error.setText(e.message?.take(240) ?: bundle("pridelasers.invalid", "Invalid JSON settings."))
+                error.setText(e.message?.take(240) ?: "Invalid JSON settings.")
                 return@button
             }
 
@@ -114,13 +131,10 @@ internal class PrideSettingsMenu(private val mod: PrideLasersMod){
     }
 
     private fun flagLabel(): String {
-        val title = PridePalettes.selected()?.title
-            ?: bundle("pridelasers.flag.random", "Random per shot")
+        val title = PridePalettes.selected()?.title ?: randomFlagTitle
 
-        return "${bundle("pridelasers.flag.title", "Pride Flag")}: $title"
+        return "$flagTitle: $title"
     }
 
     private fun menuWidth(max: Float): Float = min(max, Core.graphics.width / 1.2f / Scl.scl(1f))
-
-    private fun bundle(key: String, fallback: String): String = Core.bundle.get(key, fallback)
 }
